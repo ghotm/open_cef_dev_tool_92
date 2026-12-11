@@ -1,0 +1,48 @@
+name: build-libcef-devtool
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86
+            def: exports_x86.def
+            outdir: x86
+          - arch: x64
+            def: exports_x64.def
+            outdir: x64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 配置 MSVC 环境 (${{ matrix.arch }})
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+
+      - name: 编译 libcef.dll 代理
+        shell: cmd
+        run: |
+          if not exist bin\${{ matrix.outdir }} mkdir bin\${{ matrix.outdir }}
+          cl /nologo /LD /MT /O2 /EHsc /DUNICODE /D_UNICODE /DWIN32 /D_WINDOWS ^
+             /D_WIN32_WINNT=0x0601 /DWINVER=0x0601 /I. ^
+             src\worker.cpp src\version.rc ^
+             /Fe:bin\${{ matrix.outdir }}\libcef.dll ^
+             /link /DEF:src\${{ matrix.def }} /SUBSYSTEM:WINDOWS
+
+      - name: 显示导出数量
+        shell: cmd
+        run: |
+          dumpbin /nologo /exports bin\${{ matrix.outdir }}\libcef.dll | findstr /C:"cef_browser_host_create_browser"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libcef-devtool-${{ matrix.outdir }}
+          path: bin/${{ matrix.outdir }}/libcef.dll
+          if-no-files-found: error
