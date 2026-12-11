@@ -22,6 +22,19 @@
 #include "include/capi/cef_keyboard_handler_capi.h"
 
 // ---------------------------------------------------------------------------
+// 转发导出 (pragma /EXPORT 方式)
+// .def 转发器在 MSVC link.exe 下会报 LNK2001 (linker bug, 见
+// StackOverflow 56408413), 故转发项统一放在 pragma 头文件里。
+// ---------------------------------------------------------------------------
+#if defined(_M_IX86)
+#include "exports_pragma_x86.h"
+#elif defined(_M_X64)
+#include "exports_pragma_x64.h"
+#else
+#error "仅支持 x86/x64"
+#endif
+
+// ---------------------------------------------------------------------------
 // 真正的 libcef.dll (被重命名为 libcef_org.dll) 的函数指针
 // ---------------------------------------------------------------------------
 

@@ -12,8 +12,11 @@
 编译产物就是一个叫 `libcef.dll` 的代理 DLL：
 
 1. 宿主程序加载 `libcef.dll` 时，实际加载的是本代理；
-2. 代理的导出表（`src/exports_x86.def` / `exports_x64.def`）把 **除两个函数外** 的所有
-   CEF 导出转发给 `libcef_org.dll`（被重命名后的原始 libcef.dll）；
+2. 代理的导出表把 **除两个函数外** 的所有 CEF 导出转发给 `libcef_org.dll`
+   （被重命名后的原始 libcef.dll）。转发通过 `#pragma comment(linker, "/EXPORT:...")`
+   实现（`src/exports_pragma_x86.h` / `exports_pragma_x64.h`）——不用 `.def`
+   转发器是因为 MSVC link.exe 有 bug：.def 转发项会报 LNK2001
+   （StackOverflow 56408413）；
 3. 只有 `cef_browser_host_create_browser` 和 `cef_browser_host_create_browser_sync`
    由本 DLL 自己实现：在调用原始函数前，包裹 `client` 的键盘处理器；
 4. 捕获到 **F12** 或 **Ctrl+Shift+I** 时，调用
@@ -31,9 +34,13 @@
 ├─ src/
 │  ├─ worker.cpp                 # 代理实现
 │  ├─ version.rc                 # 让 DLL 属性显示目标版本号
-│  ├─ exports_x86.def            # 32 位导出转发表（199 项）
-│  └─ exports_x64.def            # 64 位导出转发表（200 项）
-└─ tools/gen_def.py              # 从任意 libcef.dll 重新生成 .def
+│  ├─ exports_x86.def            # 32 位自实现导出（2 项, 带 @序号）
+│  ├─ exports_x64.def            # 64 位自实现导出（2 项, 带 @序号）
+│  ├─ exports_pragma_x86.h       # 32 位转发导出（197 条 /EXPORT pragma）
+│  └─ exports_pragma_x64.h       # 64 位转发导出（198 条 /EXPORT pragma）
+└─ tools/
+   ├─ gen_def.py                 # 从任意 libcef.dll 生成完整导出 .def
+   └─ gen_pragmas.py             # 把 .def 转发项转成 pragma 头文件
 ```
 
 ## 一、云端编译
@@ -106,7 +113,11 @@ CEF 需要 DevTools 前端资源。确认目标程序的资源目录里有与版
 
   ```bat
   python tools\gen_def.py libcef.dll src\exports_x86.def
+  python tools\gen_pragmas.py src\exports_x86.def src\exports_pragma_x86.h
   ```
+
+  （gen_def.py 生成含转发项的完整 .def，gen_pragmas.py 把转发项转成 pragma
+  头文件，并把 .def 缩减为只剩自实现的 2 项。x64 同理。）
 
   重新提交后让 Actions 再编译一次。
 
