@@ -25,7 +25,9 @@
 // 真正的 libcef.dll (被重命名为 libcef_org.dll) 的函数指针
 // ---------------------------------------------------------------------------
 
-typedef int(CEF_CALLBACK* cef_create_browser_fn)(
+// 注意: libcef 的顶层导出函数是 cdecl, 不能用 CEF_CALLBACK(__stdcall),
+// 否则 x86 下经指针调用会栈不平衡。
+typedef int(*cef_create_browser_fn)(
     const cef_window_info_t* windowInfo,
     cef_client_t* client,
     const cef_string_t* url,
@@ -33,7 +35,7 @@ typedef int(CEF_CALLBACK* cef_create_browser_fn)(
     cef_dictionary_value_t* extra_info,
     cef_request_context_t* request_context);
 
-typedef cef_browser_t*(CEF_CALLBACK* cef_create_browser_sync_fn)(
+typedef cef_browser_t*(*cef_create_browser_sync_fn)(
     const cef_window_info_t* windowInfo,
     cef_client_t* client,
     const cef_string_t* url,
@@ -282,7 +284,9 @@ static void WrapKeyboardHandler(cef_client_t* client) {
 // 覆盖 libcef 的两个创建浏览器入口
 // ---------------------------------------------------------------------------
 
-extern "C" int CEF_CALLBACK cef_browser_host_create_browser(
+// 注意: 这两个是普通导出函数(非回调), 不能加 CEF_CALLBACK,
+// 否则 x86 下与头文件声明(cdecl)冲突报 C2373。
+extern "C" int cef_browser_host_create_browser(
     const cef_window_info_t* windowInfo, cef_client_t* client,
     const cef_string_t* url, const cef_browser_settings_t* settings,
     cef_dictionary_value_t* extra_info, cef_request_context_t* request_context) {
@@ -294,7 +298,7 @@ extern "C" int CEF_CALLBACK cef_browser_host_create_browser(
   return 0;
 }
 
-extern "C" cef_browser_t* CEF_CALLBACK cef_browser_host_create_browser_sync(
+extern "C" cef_browser_t* cef_browser_host_create_browser_sync(
     const cef_window_info_t* windowInfo, cef_client_t* client,
     const cef_string_t* url, const cef_browser_settings_t* settings,
     cef_dictionary_value_t* extra_info, cef_request_context_t* request_context) {

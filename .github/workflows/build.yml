@@ -30,11 +30,12 @@ jobs:
         shell: cmd
         run: |
           if not exist bin\${{ matrix.outdir }} mkdir bin\${{ matrix.outdir }}
+          rc /nologo /fo bin\${{ matrix.outdir }}\version.res src\version.rc
           cl /nologo /LD /MT /O2 /EHsc /DUNICODE /D_UNICODE /DWIN32 /D_WINDOWS ^
              /D_WIN32_WINNT=0x0601 /DWINVER=0x0601 /I. ^
-             src\worker.cpp src\version.rc ^
+             src\worker.cpp ^
              /Fe:bin\${{ matrix.outdir }}\libcef.dll ^
-             /link /DEF:src\${{ matrix.def }} /SUBSYSTEM:WINDOWS
+             /link /DEF:src\${{ matrix.def }} bin\${{ matrix.outdir }}\version.res /SUBSYSTEM:WINDOWS
 
       - name: 显示导出数量
         shell: cmd
