@@ -24,6 +24,15 @@
 
 ---
 
+
+### 自动拉取 CI 产物（无需 token）
+
+```bash
+bash verify/fetch_artifacts.sh   # 走 nightly.link 公开代理，下载到 verify/artifacts/<arch>/
+```
+
+GitHub 官方 artifact 接口需要登录，公开仓库也一样；`fetch_artifacts.sh` 用 nightly.link 代理绕过，产物过期（90 天）或 workflow 未跑完时会报错。
+
 ## 二、构建与运行
 
 ```bash
