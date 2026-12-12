@@ -103,3 +103,43 @@ docker compose -f verify/compose.yml run --rm verify all
 | 动态：全部导出解析失败 | stub 未生成/未放到同目录，或代理 DllMain 预加载路径有问题 |
 | 动态：`wine: Bad EXE format` | 镜像缺 wine32（x86 需要 `wine32:i386`） |
 | 动态：F12 未触发 | keyboard handler 未被包裹（客户端重写了 `get_keyboard_handler` 且返回空/其他对象） |
+
+---
+
+## 七、真实 DLL 到手前 / 到手后
+
+### 到手前：先用官方 92.0.27 当「降级参考」
+
+你的目标 DLL（第三方 `92.0.0-dev_windows_92.2398+ga3306ed+...`）大概率基于同一批 Chromium 92 源码，导出表和官方 92.0.27 差异很小。手头没有时：
+
+```bash
+# 官方包下载地址（已验证可用）
+https://cef-builds.spotifycdn.com/cef_binary_92.0.27+g274abcf+chromium-92.0.4515.159_windows32_minimal.tar.bz2
+https://cef-builds.spotifycdn.com/cef_binary_92.0.27+g274abcf+chromium-92.0.4515.159_windows64_minimal.tar.bz2
+
+# 解出 Release/libcef.dll，作为 verify/real/libcef_<arch>.dll 放进静态比对
+```
+
+这样能抓到「代理这边」的错（缺项、序号错、转发目标错），抓不到「第三方构建和官方差异」的错。C API 导出层在 92 内部非常稳定（这些导出是 cef_sandbox / cef_sandbox_win 等公共接口，与构建变体无关），风险主要在**序号**：第三方若换了编译器或编译参数，序号可能重排。
+
+### 到手后：30 秒「即检」
+
+在任意 Windows 机器（不需要 Python、不需要 dumpbin）：
+
+```powershell
+.\verify\tools\dump_exports.ps1 -Arch x64 -Ref <真实libcef.dll路径> -Proxy <代理.dll路径>
+```
+
+只比对导出表，输出 `[PASS] 可以部署` / `[FAIL] ...`。有 Python 的机器也可以用 `verify/tools/dump_exports.py`（Linux 也能跑）。
+
+### 两者差异真的存在时
+
+用仓库里的工具链一步重新生成（5 分钟）：
+
+```bash
+python3 tools/gen_def.py <真实libcef.dll> /tmp/full.def
+python3 tools/gen_pragmas.py /tmp/full.def src/exports_pragma_x64.h
+# x86 同理
+```
+
+提交、push、CI 重编，再跑一遍 `docker run --rm -v "$PWD":/work cef92-verify all`。
