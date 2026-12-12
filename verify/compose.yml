@@ -1,0 +1,19 @@
+# 用法：
+#   docker compose -f verify/compose.yml build
+#   docker compose -f verify/compose.yml run --rm verify          # 全部（x86+x64）
+#   docker compose -f verify/compose.yml run --rm verify static   # 只做静态校验
+#
+# 说明：只需把仓库根目录挂进容器，无需 COPY 任何文件。
+
+services:
+  verify:
+    build:
+      context: ..
+      dockerfile: verify/Dockerfile
+    image: cef92-verify:latest
+    volumes:
+      - ..:/work
+    environment:
+      - WINEDEBUG=-all
+    # 容器以 root 运行 wine，避免 HOME 权限问题
+    working_dir: /work

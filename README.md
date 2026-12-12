@@ -38,9 +38,14 @@
 │  ├─ exports_x64.def            # 64 位自实现导出（2 项, 带 @序号）
 │  ├─ exports_pragma_x86.h       # 32 位转发导出（197 条 /EXPORT pragma）
 │  └─ exports_pragma_x64.h       # 64 位转发导出（198 条 /EXPORT pragma）
-└─ tools/
-   ├─ gen_def.py                 # 从任意 libcef.dll 生成完整导出 .def
-   └─ gen_pragmas.py             # 把 .def 转发项转成 pragma 头文件
+├─ tools/
+│  ├─ gen_def.py                 # 从任意 libcef.dll 生成完整导出 .def
+│  └─ gen_pragmas.py             # 把 .def 转发项转成 pragma 头文件
+└─ verify/                       # Docker 验证套件（Wine + MinGW，见 verify/README.md）
+   ├─ Dockerfile
+   ├─ run.sh                     # 静态导出表校验 + 动态钩子验证
+   ├─ harness/harness.c          # 伪造 CEF 对象的测试程序
+   └─ scripts/                   # 导出名单生成 / PE 导出表解析
 ```
 
 ## 一、云端编译
@@ -78,6 +83,22 @@ YourApp\
 > 判断方法：任务管理器 → 详细信息 → 看进程是否带「(32 位)」。
 
 ## 三、验证是否生效
+
+### 1. 部署前：Docker 自动化验证（推荐先跑）
+
+不需要 Windows 机器，用 `verify/` 套件在 Linux + Docker 里验证两层：
+
+- **静态**：解析代理 DLL 导出表，逐项比对名称、序号、转发目标；可与你真实的 `libcef.dll` 对比
+- **动态**：Wine 下加载代理，用假 `libcef_org.dll` + 假 CEF 对象模拟按键，确认 F12 / Ctrl+Shift+I 真的调到 `show_dev_tools`
+
+```bash
+docker build -f verify/Dockerfile -t cef92-verify .
+docker run --rm -v "$PWD":/work cef92-verify all
+```
+
+详细用法、文件放置和失败对照见 [verify/README.md](verify/README.md)。
+
+### 2. 真机冒烟
 
 - 按 F12 后应弹出独立 DevTools 窗口；
 - 用 [DebugView](https://learn.microsoft.com/sysinternals/downloads/debugview) 可以看到：

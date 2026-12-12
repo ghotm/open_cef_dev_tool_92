@@ -6,3 +6,7 @@ bin/
 *.exp
 *.lib
 .vs/
+# 验证套件的产物与输入（DLL 体积大且因机器而异）
+verify/build/
+verify/artifacts/*/*.dll
+verify/real/*.dll
